@@ -1,0 +1,45 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Диаграмма контейнеров (C4 Container)
+
+Person(Client, "Авторизованный клиент", "Подает заявку на депозит")
+Person(BO_Manager, "Менеджер бэк-офиса", "Вводит ставки, подтверждает заявки")
+System_Ext(SMS, "СМС-шлюз", "Телеком-оператор")
+
+System_Boundary(Bank, "Банк «Стандарт»") {
+
+    System_Boundary(IB_System, "Интернет-банк") {
+        Container(SPA, "Web Frontend", "JS/React", "Веб-интерфейс интернет-банка")
+        Container(IB_Monolith, "Монолит интернет-банка", "ASP.NET MVC 4.5", "Существующий функционал платежей и авторизации")
+        Container(DepositService, "Микросервис депозитов", "Java Spring / .NET Core", "Новая бизнес-логика депозитов, СМС")
+        ContainerDb(IB_DB, "База данных интернет-банка", "MS SQL", "Данные интернет-банка")
+    }
+
+    Container(Kafka, "Apache Kafka", "Message Broker", "Шина данных для асинхронной интеграции")
+
+    System_Boundary(ABS_System, "АБС (Автоматизированная банковская система)") {
+        Container(ABS_Adapter, "Адаптер Kafka", "Java Spring Boot", "Адаптер для вычитывания заявок из очереди")
+        Container(ABS_Core, "Ядро АБС", "Oracle PL/SQL", "Бизнес-логика, хранимые процедуры")
+        ContainerDb(ABS_DB, "База данных АБС", "Oracle", "Хранение счетов, депозитов, ставок")
+        Container(ABS_Client, "Десктоп-клиент", "Delphi", "АРМ сотрудника бэк-офиса")
+    }
+}
+
+Rel(Client, SPA, "Выбирает ставку, оформляет заявку", "HTTPS")
+Rel(SPA, IB_Monolith, "Авторизация, запрос счетов", "REST API")
+Rel(SPA, DepositService, "Операции по депозитам", "REST API")
+Rel(IB_Monolith, IB_DB, "Чтение/Запись", "SQL")
+
+Rel(DepositService, SMS, "Запрос отправки СМС-кода", "API")
+Rel(DepositService, Kafka, "Публикация заявки в топик", "TCP")
+
+Rel(ABS_Adapter, Kafka, "Вычитывание заявок", "TCP")
+Rel(ABS_Adapter, ABS_Core, "Вызов бизнес-логики", "JDBC/PL-SQL")
+Rel(ABS_Core, ABS_DB, "Сохранение данных", "SQL")
+Rel(ABS_Core, SMS, "СМС об успешном открытии", "API")
+
+Rel(BO_Manager, ABS_Client, "Подтверждение заявок, обновление ставок")
+Rel(ABS_Client, ABS_Core, "Взаимодействие с АБС", "TCP/IP")
+
+@enduml
