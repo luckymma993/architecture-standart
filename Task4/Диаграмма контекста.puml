@@ -1,0 +1,23 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title Диаграмма контекста (C4 Context) - Передача ставок в кол-центры
+
+Person(Operator, "Оператор кол-центра банка", "Консультирует клиентов по ставкам")
+Person(PartnerOperator, "Оператор партнёрского кол-центра", "Консультирует клиентов по ставкам")
+Person(BO_Manager, "Менеджер бэк-офиса", "Обновляет ставки по депозитам")
+
+System_Boundary(Bank, "Банк «Стандарт»") {
+    System(ABS, "АБС", "Централизованный справочник ставок (Oracle)")
+    System(CC, "Система кол-центра", "Обработка звонков, отображение ставок операторам")
+}
+
+System_Ext(PartnerCC, "Система партнёрского кол-центра", "Внешняя система, получает ставки файлом")
+
+Rel(BO_Manager, ABS, "Обновляет ставки")
+Rel(ABS, CC, "Передача ставок через Kafka")
+Rel(CC, PartnerCC, "Передача файла со ставками", "SFTP")
+Rel(Operator, CC, "Просматривает актуальные ставки")
+Rel(PartnerOperator, PartnerCC, "Просматривает актуальные ставки")
+
+@enduml

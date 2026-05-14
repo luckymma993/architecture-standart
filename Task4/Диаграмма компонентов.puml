@@ -1,0 +1,40 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Диаграмма компонентов (C4 Component)
+
+Person(BO_Manager, "Менеджер бэк-офиса", "Обновляет ставки")
+Person(Operator, "Оператор кол-центра банка", "Консультирует клиентов")
+System_Ext(PartnerCC, "Система партнёрского кол-центра", "Внешняя система")
+
+System_Boundary(ABS_System, "АБС") {
+    Component(ABS_Client, "Десктоп-клиент АБС", "Delphi", "Интерфейс менеджера бэк-офиса")
+    Component(ABS_Core, "Ядро АБС", "Oracle PL/SQL", "Справочник ставок, бизнес-логика")
+    ComponentDb(ABS_DB, "БД АБС", "Oracle", "Хранение ставок")
+    Component(ABS_Adapter, "Адаптер Kafka (Producer)", "Java Spring Boot", "Публикация обновлений ставок в Kafka")
+}
+
+Container(Kafka, "Apache Kafka", "Message Broker", "Топик: deposit-rates")
+
+System_Boundary(CC_System, "Система кол-центра") {
+    Component(CC_Consumer, "Сервис ставок (Consumer)", "Java Spring Boot", "Подписан на топик deposit-rates")
+    ComponentDb(CC_DB, "БД кол-центра", "PostgreSQL", "Локальная копия ставок")
+    Component(CC_UI, "Веб-интерфейс кол-центра", "React.js", "Отображение ставок операторам")
+    Component(SFTP_Exporter, "SFTP-экспортёр", "Java Spring Boot", "Формирует файл и отправляет партнёру")
+}
+
+Rel(BO_Manager, ABS_Client, "Вводит новые ставки")
+Rel(ABS_Client, ABS_Core, "Сохранение ставок", "TCP/IP")
+Rel(ABS_Core, ABS_DB, "Запись", "SQL")
+Rel(ABS_Adapter, ABS_DB, "Чтение обновлений ставок", "JDBC")
+Rel(ABS_Adapter, Kafka, "Публикация события", "TCP")
+
+Rel(CC_Consumer, Kafka, "Подписка на топик deposit-rates", "TCP")
+Rel(CC_Consumer, CC_DB, "Сохранение актуальных ставок", "SQL")
+Rel(CC_UI, CC_DB, "Чтение ставок", "SQL")
+Rel(Operator, CC_UI, "Просмотр ставок")
+
+Rel(SFTP_Exporter, CC_DB, "Чтение ставок для экспорта", "SQL")
+Rel(SFTP_Exporter, PartnerCC, "Отправка файла со ставками", "SFTP")
+
+@enduml
